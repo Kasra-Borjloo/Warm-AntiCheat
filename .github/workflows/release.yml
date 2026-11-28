@@ -127,6 +127,24 @@ jobs:
             sha256sum ${{ matrix.artifact_no_compiler }} | awk '{print $1}' > ${{ matrix.artifact_no_compiler }}.sha256
           fi
 
+      - name: Stage raw cross-platform binaries
+        shell: bash
+        run: |
+          mkdir -p raw-bins
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp target/${{ matrix.target }}/release/warm_participant_app.exe raw-bins/
+            cp target/${{ matrix.target }}/release/warm_judge_app.exe raw-bins/
+          else
+            cp target/${{ matrix.target }}/release/warm_participant_app raw-bins/
+            cp target/${{ matrix.target }}/release/warm_judge_app raw-bins/
+          fi
+
+      - name: Upload Raw Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: raw-bins-${{ matrix.platform }}-${{ matrix.arch }}
+          path: raw-bins/*
+
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -146,6 +164,45 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: release-artifacts
+
+      - name: Inject cross-platform participant & judge binaries into all archives
+        run: |
+          mkdir -p cross-bins/bin/windows cross-bins/bin/linux cross-bins/bin/macos
+          if [ -f release-artifacts/raw-bins-windows-x86_64/warm_participant_app.exe ]; then
+            cp release-artifacts/raw-bins-windows-x86_64/warm_participant_app.exe cross-bins/bin/windows/
+            cp release-artifacts/raw-bins-windows-x86_64/warm_judge_app.exe cross-bins/bin/windows/
+          fi
+          if [ -f release-artifacts/raw-bins-linux-x86_64/warm_participant_app ]; then
+            cp release-artifacts/raw-bins-linux-x86_64/warm_participant_app cross-bins/bin/linux/
+            cp release-artifacts/raw-bins-linux-x86_64/warm_judge_app cross-bins/bin/linux/
+            chmod +x cross-bins/bin/linux/*
+          fi
+          if [ -f release-artifacts/raw-bins-macos-aarch64/warm_participant_app ]; then
+            cp release-artifacts/raw-bins-macos-aarch64/warm_participant_app cross-bins/bin/macos/
+            cp release-artifacts/raw-bins-macos-aarch64/warm_judge_app cross-bins/bin/macos/
+            chmod +x cross-bins/bin/macos/*
+          fi
+
+          for z in release-artifacts/release-*/*.zip; do
+            [ -f "$z" ] || continue
+            rm -rf /tmp/repack && mkdir -p /tmp/repack
+            unzip -q "$z" -d /tmp/repack
+            mkdir -p /tmp/repack/bin
+            cp -r cross-bins/bin/* /tmp/repack/bin/
+            rm -f "$z"
+            (cd /tmp/repack && zip -qr "$(realpath --relative-to=. "$OLDPWD/$z")" .)
+          done
+
+          for t in release-artifacts/release-*/*.tar.gz; do
+            [ -f "$t" ] || continue
+            rm -rf /tmp/repack && mkdir -p /tmp/repack
+            tar -xzf "$t" -C /tmp/repack
+            mkdir -p /tmp/repack/bin
+            cp -r cross-bins/bin/* /tmp/repack/bin/
+            rm -f "$t"
+            tar -czf "$t" -C /tmp/repack .
+          done
+          rm -rf /tmp/repack cross-bins release-artifacts/raw-bins-*
 
       - name: Generate Consolidated Checksums, Manifest, and SBOM
         run: |

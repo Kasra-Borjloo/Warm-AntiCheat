@@ -467,13 +467,24 @@ generateBtn.addEventListener('click', async () => {
   const count = parseInt(accountCountInput.value || '50', 10);
   const outDir = outputDirectoryInput.value.trim() || './dist';
 
+  const selectedPlatforms = [];
+  if (document.getElementById('platWin')?.checked) selectedPlatforms.push('windows');
+  if (document.getElementById('platLinux')?.checked) selectedPlatforms.push('linux');
+  if (document.getElementById('platMac')?.checked) selectedPlatforms.push('macos');
+
+  if (selectedPlatforms.length === 0) {
+    showToast('Please select at least one target platform (Windows, Linux, or macOS).', 'warning');
+    logOutput.textContent += `[ERROR] No target platform selected.\n`;
+    return;
+  }
+
   const params = {
     title: contestTitleInput.value || 'GOCUP 1',
     organizer: organizerNameInput.value || 'Sharif University Computer Society',
     description: contestDescInput.value || 'Official Algorithmic Contest',
     prohibited_apps: state.prohibitedApps,
     restricted_domains: state.restrictedDomains,
-    supported_platforms: ['windows', 'linux', 'macos'],
+    supported_platforms: selectedPlatforms,
     branding_theme: document.documentElement.getAttribute('data-theme') || 'dark',
     output_dir: outDir,
     enable_cpp_compiler: document.getElementById('enableCppCompiler')?.checked || false,
@@ -503,6 +514,12 @@ generateBtn.addEventListener('click', async () => {
           logOutput.textContent += `    Judge Creds PDF:  ${res.root_dir}/judge/credentials.pdf\n`;
         }
         logOutput.textContent += `[INFO] Private decryption key quarantined in offline judge directory.\n`;
+        if (res.included_platforms && res.included_platforms.length > 0) {
+          logOutput.textContent += `[INFO] Bundled participant binaries: ${res.included_platforms.join(', ')}\n`;
+        }
+        if (res.missing_platforms && res.missing_platforms.length > 0) {
+          logOutput.textContent += `[WARN] Missing cross-platform binaries for: ${res.missing_platforms.join(', ')} (manifests & configs were still emitted; copy warm_participant_app from the respective OS release).\n`;
+        }
         logOutput.textContent += `[READY] All packages, Participant Client files, and verification instructions emitted!\n`;
 
         if (res.accounts && res.accounts.length > 0) {

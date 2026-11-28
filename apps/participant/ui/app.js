@@ -367,10 +367,15 @@ async function checkCompilerStatus() {
       const status = await window.__TAURI__.core.invoke('get_compiler_status');
       if (status.enabled && status.toolchain_available) {
         toolchainBadge.innerHTML = `<span data-lucide="check-circle" data-size="14"></span> Bundled GNU G++ ${status.toolchain_version} (${status.cxx_standard})`;
+      } else if (!status.enabled) {
+        toolchainBadge.innerHTML = `<span data-lucide="lock" data-size="14"></span> Disabled by Contest Policy`;
+        toolchainBadge.style.color = '#94a3b8';
+        if (compileRunBtn) compileRunBtn.disabled = true;
       } else {
         toolchainBadge.innerHTML = `<span data-lucide="alert-triangle" data-size="14"></span> Compiler Not Available`;
         toolchainBadge.style.color = '#f59e0b';
       }
+      if (window.replaceLucideIcons) window.replaceLucideIcons();
     } catch (e) {
       console.warn('Compiler status check error:', e);
     }

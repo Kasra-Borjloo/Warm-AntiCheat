@@ -64,6 +64,10 @@ pub struct BuildContestResponse {
     pub html_content: Option<String>,
     #[serde(default)]
     pub pdf_base64: Option<String>,
+    #[serde(default)]
+    pub included_platforms: Vec<String>,
+    #[serde(default)]
+    pub missing_platforms: Vec<String>,
     pub error: Option<String>,
 }
 
@@ -192,6 +196,8 @@ fn generate_contest(params: BuildContestParams) -> BuildContestResponse {
                 csv_content: bundle.credentials_csv,
                 html_content: bundle.credentials_html,
                 pdf_base64: pdf_b64,
+                included_platforms: bundle.included_platforms,
+                missing_platforms: bundle.missing_platforms,
                 error: None,
             }
         }
@@ -207,6 +213,8 @@ fn generate_contest(params: BuildContestParams) -> BuildContestResponse {
             csv_content: None,
             html_content: None,
             pdf_base64: None,
+            included_platforms: Vec::new(),
+            missing_platforms: Vec::new(),
             error: Some(e.to_string()),
         },
     }

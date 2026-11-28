@@ -367,6 +367,18 @@ fn locate_and_load_manifest() -> Option<SignedContestManifest> {
         "../client/windows/contest_signed_manifest.json",
     ));
     candidates.push(PathBuf::from("../client/windows/contest_manifest.json"));
+    candidates.push(PathBuf::from("./client/linux/contest_signed_manifest.json"));
+    candidates.push(PathBuf::from("./client/linux/contest_manifest.json"));
+    candidates.push(PathBuf::from(
+        "../client/linux/contest_signed_manifest.json",
+    ));
+    candidates.push(PathBuf::from("../client/linux/contest_manifest.json"));
+    candidates.push(PathBuf::from("./client/macos/contest_signed_manifest.json"));
+    candidates.push(PathBuf::from("./client/macos/contest_manifest.json"));
+    candidates.push(PathBuf::from(
+        "../client/macos/contest_signed_manifest.json",
+    ));
+    candidates.push(PathBuf::from("../client/macos/contest_manifest.json"));
 
     for path in candidates {
         if path.exists() && path.is_file() {
@@ -1230,6 +1242,21 @@ fn get_usb_status() -> Option<UsbStatusResponse> {
 
 #[tauri::command]
 fn get_compiler_status() -> CompilerStatusResponse {
+    if let Some(signed) = locate_and_load_manifest() {
+        if !signed.manifest.policy.enable_cpp_compiler {
+            return CompilerStatusResponse {
+                enabled: false,
+                toolchain_available: false,
+                toolchain_version: "Disabled by Contest Policy".to_string(),
+                cxx_standard: "c++23".to_string(),
+                bits_stdcxx_supported: false,
+                error_message: Some(
+                    "Built-in C++ compiler is disabled by contest organizer policy.".to_string(),
+                ),
+            };
+        }
+    }
+
     match BundledToolchain::locate(None) {
         Ok(tc) => CompilerStatusResponse {
             enabled: true,
@@ -1240,7 +1267,7 @@ fn get_compiler_status() -> CompilerStatusResponse {
             error_message: None,
         },
         Err(e) => CompilerStatusResponse {
-            enabled: false,
+            enabled: true,
             toolchain_available: false,
             toolchain_version: "Not Bundled".to_string(),
             cxx_standard: "c++23".to_string(),
@@ -1255,6 +1282,14 @@ fn compile_and_run_cpp(
     source_code: String,
     stdin_input: Option<String>,
 ) -> Result<CompilerRunResponse, String> {
+    if let Some(signed) = locate_and_load_manifest() {
+        if !signed.manifest.policy.enable_cpp_compiler {
+            return Err(
+                "Built-in C++ compiler is disabled by the signed contest manifest policy."
+                    .to_string(),
+            );
+        }
+    }
     let tc = BundledToolchain::locate(None).map_err(|e| e.to_string())?;
     let std_flag = format!("-std={}", tc.cxx_standard);
     let engine = CompilerEngine::new(tc);
