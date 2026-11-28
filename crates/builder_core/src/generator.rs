@@ -202,11 +202,25 @@ fn locate_platform_binaries(
     found
 }
 
+fn is_copyable_toolchain(path: &Path) -> bool {
+    let s = path.to_string_lossy();
+    !matches!(
+        s.as_ref(),
+        "/" | "/usr" | "/usr/local" | "/opt" | "/opt/homebrew"
+    )
+}
+
 fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
+    if !is_copyable_toolchain(src) {
+        return Ok(());
+    }
     fs::create_dir_all(dst)?;
     for entry in fs::read_dir(src)? {
         let entry = entry?;
         let ty = entry.file_type()?;
+        if ty.is_symlink() {
+            continue;
+        }
         if ty.is_dir() {
             copy_dir_all(&entry.path(), &dst.join(entry.file_name()))?;
         } else {
@@ -293,7 +307,6 @@ fn locate_bundled_toolchain_for(platform: &str) -> Option<PathBuf> {
             if let Ok(home) = std::env::var("HOME") {
                 candidates.push(PathBuf::from(home).join(".local/share/WarmAntiCheat/toolchain"));
             }
-            candidates.push(PathBuf::from("/usr"));
             candidates.push(PathBuf::from("/opt/gcc"));
         }
     }
